@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mis Finanzas</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="lock-screen" id="lockScreen" hidden>
+  <form id="lockForm">
+    <div class="lock-icon">🔒</div>
+    <h2>Mis Finanzas</h2>
+    <input type="password" id="lockPasswordInput" placeholder="Clave de acceso" autocomplete="current-password" autofocus>
+    <button type="submit" class="btn-primary">Ingresar</button>
+    <p class="lock-error" id="lockError"></p>
+  </form>
+</div>
+
+<header class="topbar">
+  <h1>💰 Mis Finanzas</h1>
+  <div class="dollar-box">
+    <div class="dollar-row">
+      <label for="rateSource" title="Solo informativa: no afecta ningún cálculo. Cada tipo de inversión usa siempre su propio dólar fijo (cripto → dólar cripto, acciones/CEDEARs y fondos en USD → MEP, plazo fijo/cuentas en USD → oficial).">Cotización de referencia ⓘ</label>
+      <select id="rateSource">
+        <option value="oficial">Oficial</option>
+        <option value="blue" selected>Blue</option>
+        <option value="bolsa">MEP</option>
+        <option value="contadoconliqui">CCL</option>
+        <option value="tarjeta">Tarjeta</option>
+        <option value="cripto">Cripto</option>
+        <option value="manual">Manual</option>
+      </select>
+      <input type="text" inputmode="decimal" id="manualRate" placeholder="Valor manual $" style="display:none;width:110px;">
+      <button id="refreshRate" title="Actualizar cotizaciones">🔄</button>
+    </div>
+    <div class="dollar-value" id="dollarValueDisplay">Cargando...</div>
+    <div class="dollar-updated" id="dollarUpdated"></div>
+    <div class="dollar-updated">Euro blue: <span id="euroBlueValueDisplay">Cargando...</span></div>
+    <span id="cryptoDollarValueDisplay" hidden></span>
+    <span id="oficialDollarValueDisplay" hidden></span>
+    <span id="mepDollarValueDisplay" hidden></span>
+  </div>
+</header>
+
+<main>
+  <section class="summary-grid" id="summaryGrid"></section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2>Inversiones</h2>
+      <div class="panel-actions">
+        <button id="btnAdd" class="btn-primary">+ Agregar inversión</button>
+        <button id="btnExport" class="btn-secondary">Exportar JSON</button>
+        <button id="btnImport" class="btn-secondary">Importar JSON</button>
+        <input type="file" id="fileImport" accept=".json" style="display:none;">
+        <button id="btnSheetSettings" class="btn-secondary" title="Conectar con Google Sheets">☁️ Sheets</button>
+        <span class="field-hint" id="sheetStatus">Sheets: sin conectar</span>
+        <button id="btnLockSettings" class="btn-secondary" title="Poner/cambiar/sacar clave de acceso">🔒 Clave de acceso</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="investmentsTable">
+        <thead>
+          <tr>
+            <th>Plataforma</th>
+            <th>Tipo</th>
+            <th>Moneda</th>
+            <th>Capital</th>
+            <th>Valor actual</th>
+            <th>TNA / APY</th>
+            <th>Plazo</th>
+            <th>Inicio</th>
+            <th>Vencimiento</th>
+            <th>Interés diario</th>
+            <th>Interés mensual</th>
+            <th>Interés anual</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="investmentsBody"></tbody>
+      </table>
+    </div>
+    <p class="empty-state" id="emptyState">Todavía no cargaste ninguna inversión. Tocá "+ Agregar inversión" para empezar.</p>
+  </section>
+
+  <section class="charts-grid">
+    <div class="panel chart-panel">
+      <h2>Capital por plataforma</h2>
+      <canvas id="chartPlatform"></canvas>
+    </div>
+    <div class="panel chart-panel">
+      <h2>Capital por plazo</h2>
+      <canvas id="chartTerm"></canvas>
+    </div>
+    <div class="panel chart-panel">
+      <h2>Interés mensual estimado por plataforma</h2>
+      <canvas id="chartInterestPlatform"></canvas>
+    </div>
+    <div class="panel chart-panel">
+      <h2>Proyección de interés acumulado (12 meses)</h2>
+      <canvas id="chartProjection"></canvas>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Resumen por plataforma</h2>
+    <div class="table-wrap">
+      <table id="platformSummaryTable">
+        <thead>
+          <tr>
+            <th>Plataforma</th>
+            <th>Capital ARS</th>
+            <th>Capital USD</th>
+            <th>Capital EUR</th>
+            <th>Cripto / Acciones / Fondos</th>
+            <th>Capital total (ARS eq.)</th>
+            <th>TNA/APY prom. ponderada</th>
+            <th>Interés diario (ARS eq.)</th>
+            <th>Interés mensual (ARS eq.)</th>
+            <th>Interés anual (ARS eq.)</th>
+          </tr>
+        </thead>
+        <tbody id="platformSummaryBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2 id="modalTitle">Agregar inversión</h2>
+    <form id="investmentForm">
+      <input type="hidden" id="editId">
+      <div class="form-row">
+        <label>Plataforma</label>
+        <input type="text" id="fPlatform" list="platformSuggestions" placeholder="Ej: Banco Galicia, Cocos, Buenbit..." required>
+        <datalist id="platformSuggestions">
+          <option value="Banco Galicia">
+          <option value="Banco Santander">
+          <option value="Banco Nación">
+          <option value="Mercado Pago">
+          <option value="Ualá">
+          <option value="Personal Pay">
+          <option value="Cocos">
+          <option value="IOL">
+          <option value="Balanz">
+          <option value="Buenbit">
+          <option value="Lemon Cash">
+          <option value="Fiwind">
+          <option value="Binance">
+          <option value="Letsbit">
+        </datalist>
+      </div>
+      <div class="form-row two">
+        <div>
+          <label>Tipo de instrumento</label>
+          <select id="fType">
+            <option value="plazo_fijo">Plazo fijo (a vencimiento)</option>
+            <option value="flexible">Remunerado / Fondo (diario, sin vencimiento)</option>
+            <option value="crypto">Criptomoneda (ej. Bitcoin)</option>
+            <option value="accion">Acción / CEDEAR</option>
+            <option value="fondo">Fondo Común de Inversión (FCI)</option>
+          </select>
+        </div>
+        <div id="currencyField">
+          <label>Moneda</label>
+          <select id="fCurrency">
+            <option value="ARS">Pesos (ARS)</option>
+            <option value="USD">Dólares (USD)</option>
+            <option value="EUR">Euros (EUR)</option>
+          </select>
+        </div>
+        <div id="cryptoAssetField" style="display:none;">
+          <label>Activo</label>
+          <select id="fCryptoAsset">
+            <option value="BTC">Bitcoin (BTC)</option>
+            <option value="ETH">Ethereum (ETH)</option>
+            <option value="USDT">Tether (USDT)</option>
+            <option value="OTHER">Otro...</option>
+          </select>
+        </div>
+        <div id="accionAssetField" style="display:none;">
+          <label>Ticker</label>
+          <input type="text" id="fTicker" list="tickerSuggestions" placeholder="Ej: GGAL, AAPL...">
+          <datalist id="tickerSuggestions">
+            <option value="GGAL"><option value="YPFD"><option value="PAMP"><option value="BMA">
+            <option value="BBAR"><option value="ALUA"><option value="CEPU"><option value="TXAR">
+            <option value="SUPV"><option value="CRESY"><option value="LOMA"><option value="COME">
+            <option value="TGSU2"><option value="TRAN"><option value="EDN"><option value="VALO">
+            <option value="AAPL"><option value="MSFT"><option value="GOOGL"><option value="AMZN">
+            <option value="TSLA"><option value="NVDA"><option value="META"><option value="KO">
+            <option value="DISN"><option value="MELI"><option value="NU"><option value="VIST">
+            <option value="BABA"><option value="NFLX">
+          </datalist>
+        </div>
+      </div>
+      <div class="form-row" id="cryptoSymbolRow" style="display:none;">
+        <label>Símbolo del activo</label>
+        <input type="text" id="fCryptoSymbol" placeholder="Ej: SOL, DOGE...">
+      </div>
+      <div class="form-row" id="fondoSearchRow" style="display:none;">
+        <label>Fondo</label>
+        <input type="text" id="fFondoNombre" list="fondoSuggestions" placeholder="Escribí para buscar (ej: Cocos Pesos Plus)" autocomplete="off">
+        <datalist id="fondoSuggestions"></datalist>
+        <div class="field-hint" id="fondoHint"></div>
+      </div>
+      <div class="form-row" id="fondoPriceRow" style="display:none;">
+        <label id="fFondoManualPriceLabel">Precio manual de la cuotaparte (opcional)</label>
+        <input type="text" inputmode="decimal" id="fFondoManualPrice">
+        <div class="field-hint">Completalo solo si el valor no coincide con tu resumen del banco/broker (por ejemplo, si ahí la cantidad de cuotapartes viene expresada en miles).</div>
+      </div>
+      <div class="form-row two">
+        <div>
+          <label id="fAmountLabel">Capital invertido</label>
+          <input type="text" inputmode="decimal" id="fAmount" placeholder="Ej: 17.407,50" required>
+        </div>
+        <div id="rateField">
+          <label id="fRateLabel">TNA (tasa nominal anual %)</label>
+          <input type="text" inputmode="decimal" id="fRate" placeholder="Ej: 34,80" required>
+        </div>
+      </div>
+      <div class="form-row" id="cryptoPriceRow" style="display:none;">
+        <label id="fCryptoManualPriceLabel">Precio manual en USD (opcional, dejalo vacío para usar el precio de mercado en vivo)</label>
+        <input type="text" inputmode="decimal" id="fCryptoManualPrice">
+      </div>
+      <div class="form-row two" id="accionPriceRow" style="display:none;">
+        <div>
+          <label>Precio de compra en ARS (opcional, para ver ganancia/pérdida)</label>
+          <input type="text" inputmode="decimal" id="fAccionPurchasePrice">
+        </div>
+        <div>
+          <label>Precio actual manual (opcional, si el ticker no está en la lista en vivo)</label>
+          <input type="text" inputmode="decimal" id="fAccionManualPrice">
+        </div>
+      </div>
+      <div class="form-row two">
+        <div id="termDaysField">
+          <label>Plazo (días)</label>
+          <input type="text" inputmode="numeric" id="fTermDays" value="30">
+        </div>
+        <div>
+          <label id="fStartDateLabel">Fecha de inicio</label>
+          <input type="date" id="fStartDate" required>
+        </div>
+      </div>
+      <div class="form-row" id="compoundRow">
+        <label id="fCompoundLabel"><input type="checkbox" id="fCompound"> Reinvertir automáticamente al vencimiento (interés compuesto)</label>
+      </div>
+      <div class="form-row" id="capFrequencyRow" style="display:none;">
+        <label>Frecuencia de capitalización</label>
+        <select id="fCapFrequency">
+          <option value="diaria">Diaria</option>
+          <option value="mensual">Mensual</option>
+          <option value="trimestral">Trimestral</option>
+          <option value="anual" selected>Anual</option>
+        </select>
+      </div>
+      <div class="form-actions">
+        <button type="button" id="btnCancel" class="btn-secondary">Cancelar</button>
+        <button type="submit" class="btn-primary">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<footer>
+  <p>Los cálculos son estimaciones referenciales basadas en la TNA cargada y no constituyen asesoramiento financiero. Cotización del dólar vía <a href="https://dolarapi.com" target="_blank" rel="noopener">dolarapi.com</a>.</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
