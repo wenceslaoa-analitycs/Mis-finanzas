@@ -48,7 +48,11 @@
 
   <section class="panel">
     <div class="panel-header">
-      <h2>Inversiones</h2>
+      <button id="btnToggleTable" class="panel-title-toggle" title="Mostrar/ocultar la lista">
+        <span id="toggleIcon">▾</span>
+        <h2>Inversiones</h2>
+        <span class="field-hint" id="toggleCount"></span>
+      </button>
       <div class="panel-actions">
         <button id="btnAdd" class="btn-primary">+ Agregar inversión</button>
         <button id="btnExport" class="btn-secondary">Exportar JSON</button>
@@ -59,29 +63,31 @@
         <button id="btnLockSettings" class="btn-secondary" title="Poner/cambiar/sacar clave de acceso">🔒 Clave de acceso</button>
       </div>
     </div>
-    <div class="table-wrap">
-      <table id="investmentsTable">
-        <thead>
-          <tr>
-            <th>Plataforma</th>
-            <th>Tipo</th>
-            <th>Moneda</th>
-            <th>Capital</th>
-            <th>Valor actual</th>
-            <th>TNA / APY</th>
-            <th>Plazo</th>
-            <th>Inicio</th>
-            <th>Vencimiento</th>
-            <th>Interés diario</th>
-            <th>Interés mensual</th>
-            <th>Interés anual</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody id="investmentsBody"></tbody>
-      </table>
+    <div id="investmentsCollapsible">
+      <div class="table-wrap">
+        <table id="investmentsTable">
+          <thead>
+            <tr>
+              <th>Plataforma</th>
+              <th>Tipo</th>
+              <th>Moneda</th>
+              <th>Capital</th>
+              <th>Valor actual</th>
+              <th>TNA / APY</th>
+              <th>Plazo</th>
+              <th>Inicio</th>
+              <th>Vencimiento</th>
+              <th>Interés diario</th>
+              <th>Interés mensual</th>
+              <th>Interés anual</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="investmentsBody"></tbody>
+        </table>
+      </div>
+      <p class="empty-state" id="emptyState">Todavía no cargaste ninguna inversión. Tocá "+ Agregar inversión" para empezar.</p>
     </div>
-    <p class="empty-state" id="emptyState">Todavía no cargaste ninguna inversión. Tocá "+ Agregar inversión" para empezar.</p>
   </section>
 
   <section class="charts-grid">

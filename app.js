@@ -208,6 +208,21 @@ document.getElementById('btnLockSettings').addEventListener('click', () => {
   alert('Listo. La próxima vez que abras la página en un navegador nuevo (por ejemplo desde el celu), te va a pedir esta clave.');
 });
 
+// ---------- Colapsar/expandir la lista de inversiones ----------
+
+const TABLE_COLLAPSED_KEY = 'finanzas.tableCollapsed.v1';
+
+function setTableCollapsed(collapsed) {
+  document.getElementById('investmentsCollapsible').classList.toggle('collapsed', collapsed);
+  document.getElementById('btnToggleTable').classList.toggle('collapsed', collapsed);
+  localStorage.setItem(TABLE_COLLAPSED_KEY, collapsed ? '1' : '0');
+}
+
+document.getElementById('btnToggleTable').addEventListener('click', () => {
+  const collapsed = !document.getElementById('investmentsCollapsible').classList.contains('collapsed');
+  setTableCollapsed(collapsed);
+});
+
 // ---------- Cotización del dólar (fiat) ----------
 
 async function fetchDollarRate(source) {
@@ -574,6 +589,9 @@ function renderTable() {
   const tbody = document.getElementById('investmentsBody');
   const emptyState = document.getElementById('emptyState');
   tbody.innerHTML = '';
+
+  const countEl = document.getElementById('toggleCount');
+  if (countEl) countEl.textContent = investments.length ? `(${investments.length})` : '';
 
   if (investments.length === 0) {
     emptyState.style.display = 'block';
@@ -1148,6 +1166,7 @@ document.getElementById('fileImport').addEventListener('change', (e) => {
 
 (function init() {
   checkLock();
+  setTableCollapsed(localStorage.getItem(TABLE_COLLAPSED_KEY) === '1');
   const savedSource = localStorage.getItem(RATE_STORAGE_KEY) || 'blue';
   document.getElementById('rateSource').value = savedSource;
   if (savedSource === 'manual') {

@@ -102,6 +102,32 @@ main {
 }
 .panel h2 { margin: 0 0 6px; font-size: 1.05rem; }
 
+.panel-title-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  color: var(--text);
+  padding: 4px;
+  margin: 0 0 6px;
+}
+.panel-title-toggle h2 { margin: 0; }
+.panel-title-toggle #toggleIcon {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  transition: transform 0.15s ease;
+  display: inline-block;
+}
+.panel-title-toggle.collapsed #toggleIcon { transform: rotate(-90deg); }
+
+#investmentsCollapsible {
+  overflow: hidden;
+  max-height: 4000px;
+  transition: max-height 0.2s ease;
+}
+#investmentsCollapsible.collapsed { max-height: 0; }
+
 .panel-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 button {
@@ -223,9 +249,9 @@ th { color: var(--text-dim); font-weight: 600; font-size: 0.75rem; text-transfor
 }
 .modal h2 { margin-top: 0; }
 
-.form-row { margin-bottom: 12px; display: flex; flex-direction: column; gap: 6px; }
+.form-row { margin-bottom: 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .form-row.two { flex-direction: row; gap: 12px; }
-.form-row.two > div { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.form-row.two > div { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .form-row label { font-size: 0.8rem; color: var(--text-dim); }
 .form-row input[type="text"],
 .form-row input[type="number"],
@@ -237,6 +263,8 @@ th { color: var(--text-dim); font-weight: 600; font-size: 0.75rem; text-transfor
   border-radius: 8px;
   padding: 9px 10px;
   font-size: 0.9rem;
+  width: 100%;
+  min-width: 0;
 }
 .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 
