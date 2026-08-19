@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mis Finanzas</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <div class="lock-screen" id="lockScreen" hidden>
@@ -96,6 +96,10 @@
       <canvas id="chartPlatform"></canvas>
     </div>
     <div class="panel chart-panel">
+      <h2>Diversificación por moneda</h2>
+      <canvas id="chartCurrency"></canvas>
+    </div>
+    <div class="panel chart-panel">
       <h2>Capital por plazo</h2>
       <canvas id="chartTerm"></canvas>
     </div>
@@ -106,6 +110,11 @@
     <div class="panel chart-panel">
       <h2>Proyección de interés acumulado (12 meses)</h2>
       <canvas id="chartProjection"></canvas>
+    </div>
+    <div class="panel chart-panel">
+      <h2>Evolución histórica del patrimonio</h2>
+      <canvas id="chartHistorial"></canvas>
+      <p class="empty-state" id="historialEmptyState">Se va guardando una foto de tu capital total cada vez que abrís la app conectada a Sheets. Todavía no hay suficiente historial (volvé a entrar otro día para ver la curva).</p>
     </div>
   </section>
 
@@ -275,6 +284,6 @@
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

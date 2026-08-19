@@ -43,6 +43,8 @@ let cryptoPrices = {}; // { BTC: 65000, ETH: 3200, USDT: 1 } en USD
 let stockPrices = {}; // { GGAL: 4500, AAPL: 32000, ... } en ARS (precios de BYMA)
 let fciFundsCache = null; // array de fondos de api.argentinadatos.com, o null si no se cargó todavía
 let fciFundsLoading = false;
+let historial = []; // [{ fecha, totalARSeq, totalUSDeq }] fotos reales del patrimonio, guardadas en Sheets
+let inflacionData = null; // { interanual, ultimaFecha } o null si no se pudo obtener
 let charts = {};
 
 function loadInvestments() {
@@ -80,10 +82,14 @@ function updateSheetStatusDisplay(status) {
 
 function pushToSheet() {
   if (!sheetApiUrl) return;
+  // De paso guarda una "foto" del patrimonio total de hoy, para el gráfico de evolución histórica.
+  const totalARSeq = investments.reduce((sum, inv) => sum + nativeToARS(inv.amount, inv), 0);
+  const totalUSDeq = investments.reduce((sum, inv) => sum + nativeToUSD(inv.amount, inv), 0);
+  const snapshot = { fecha: new Date().toISOString().slice(0, 10), totalARSeq, totalUSDeq };
   fetch(sheetApiUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // evita el preflight CORS que Apps Script no maneja bien
-    body: JSON.stringify({ investments, token: sheetApiToken }),
+    body: JSON.stringify({ investments, snapshot, token: sheetApiToken }),
   })
     .then((res) => res.json())
     .then((data) => updateSheetStatusDisplay(data.error === 'unauthorized' ? 'unauthorized' : 'ok'))
@@ -103,6 +109,7 @@ async function pullFromSheet() {
     const data = await res.json();
     if (data.error === 'unauthorized') { updateSheetStatusDisplay('unauthorized'); return; }
     investments = (data.investments || []).map((i) => ({ ...i, id: i.id || uid() }));
+    historial = data.historial || [];
     localStorage.setItem(STORAGE_KEY, JSON.stringify(investments));
     updateSheetStatusDisplay('ok');
     if (investments.some((i) => i.type === 'fondo')) ensureFciFundsLoaded();
@@ -289,6 +296,7 @@ document.getElementById('refreshRate').addEventListener('click', () => {
   fetchFixedDollarRate('oficial', (r) => { oficialDollarRate = r; }, 'oficialDollarValueDisplay');
   fetchFixedDollarRate('bolsa', (r) => { mepDollarRate = r; }, 'mepDollarValueDisplay');
   fetchEuroBlueRate();
+  fetchInflacion();
   fetchCryptoPrices();
   fetchStockPrices();
   if (fciFundsCache) fetchFciFunds();
@@ -353,6 +361,24 @@ async function fetchEuroBlueRate() {
     return;
   }
   if (display) display.textContent = `€${euroBlueRate.compra.toFixed(2)} / €${euroBlueRate.venta.toFixed(2)}`;
+  renderAll();
+}
+
+// ---------- Inflación (IPC INDEC, vía ArgentinaDatos) ----------
+// Se usa para comparar el rendimiento nominal en pesos contra la inflación real de los últimos 12 meses.
+
+async function fetchInflacion() {
+  try {
+    const res = await fetch('https://api.argentinadatos.com/v1/finanzas/indices/inflacion');
+    if (!res.ok) throw new Error('respuesta no OK');
+    const data = await res.json();
+    const last12 = data.slice(-12);
+    const interanual = (last12.reduce((acc, m) => acc * (1 + m.valor / 100), 1) - 1) * 100;
+    inflacionData = { interanual, ultimaFecha: data[data.length - 1].fecha };
+  } catch (e) {
+    console.error('No se pudo obtener la inflación', e);
+    inflacionData = null;
+  }
   renderAll();
 }
 
@@ -723,11 +749,34 @@ function renderSummary() {
     { label: 'Interés estimado anual', value: fmtARS.format(annualARSeq), sub: fmtUSD.format(annualUSDeq) },
   ];
 
+  // Rendimiento real: compara el rendimiento nominal ponderado de tus pesos (plazo fijo,
+  // remunerado, fondos en ARS) contra la inflación de los últimos 12 meses (IPC INDEC).
+  let arsWeighted = 0;
+  let arsBase = 0;
+  investments.forEach((inv) => {
+    if (inv.currency !== 'ARS' || inv.type === 'accion') return;
+    const { annual } = computeInterest(inv);
+    arsBase += inv.amount;
+    arsWeighted += annual;
+  });
+  if (inflacionData && arsBase > 0) {
+    const nominal = (arsWeighted / arsBase) * 100;
+    const real = ((1 + nominal / 100) / (1 + inflacionData.interanual / 100) - 1) * 100;
+    const cls = real >= 0 ? 'gain-positive' : 'gain-negative';
+    const sign = real >= 0 ? '+' : '';
+    cards.push({
+      label: 'Rendimiento real (ARS) vs. inflación',
+      value: `<span class="${cls}">${sign}${real.toFixed(1)}%</span>`,
+      subRaw: `Rendimiento esperado: ${nominal.toFixed(1)}% · Inflación 12m: ${inflacionData.interanual.toFixed(1)}% (a ${inflacionData.ultimaFecha})`,
+    });
+  }
+
   grid.innerHTML = cards.map((c) => `
     <div class="stat-card">
       <div class="label">${c.label}</div>
       <div class="value">${c.value}</div>
       ${c.sub ? `<div class="sub">≈ ${c.sub}</div>` : ''}
+      ${c.subRaw ? `<div class="sub">${c.subRaw}</div>` : ''}
     </div>
   `).join('');
 }
@@ -832,6 +881,21 @@ function renderCharts() {
     options: { plugins: { legend: { position: 'bottom', labels: { color: '#e8ecf5' } } } },
   });
 
+  const byCurrency = {};
+  investments.forEach((inv) => {
+    const label = inv.type === 'crypto' ? 'Cripto' : inv.currency;
+    byCurrency[label] = (byCurrency[label] || 0) + nativeToARS(inv.amount, inv);
+  });
+  destroyChart('currency');
+  charts.currency = new Chart(document.getElementById('chartCurrency'), {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(byCurrency),
+      datasets: [{ data: Object.values(byCurrency), backgroundColor: PALETTE }],
+    },
+    options: { plugins: { legend: { position: 'bottom', labels: { color: '#e8ecf5' } } } },
+  });
+
   destroyChart('term');
   const termOrder = ['Diario / Flexible', 'Cripto (sin plazo)', 'Acciones / CEDEARs', 'Fondos (FCI)', 'Hasta 30 días', '31-60 días', '61-90 días', '91-180 días', 'Más de 180 días'];
   const termLabels = termOrder.filter((t) => byTerm[t] !== undefined);
@@ -907,6 +971,37 @@ function renderCharts() {
       },
     },
   });
+
+  // Evolución real (no proyectada): usa las fotos guardadas en la planilla, una por día.
+  destroyChart('historial');
+  const historialEl = document.getElementById('historialEmptyState');
+  if (historial.length < 2) {
+    if (historialEl) historialEl.style.display = 'block';
+  } else {
+    if (historialEl) historialEl.style.display = 'none';
+    const sorted = [...historial].sort((a, b) => a.fecha.localeCompare(b.fecha));
+    charts.historial = new Chart(document.getElementById('chartHistorial'), {
+      type: 'line',
+      data: {
+        labels: sorted.map((h) => h.fecha),
+        datasets: [{
+          label: 'Capital total real (ARS eq.)',
+          data: sorted.map((h) => h.totalARSeq),
+          borderColor: '#34d399',
+          backgroundColor: 'rgba(52,211,153,0.15)',
+          fill: true,
+          tension: 0.3,
+        }],
+      },
+      options: {
+        plugins: { legend: { labels: { color: '#e8ecf5' } } },
+        scales: {
+          x: { ticks: { color: '#9aa4bf' }, grid: { color: '#2a3350' } },
+          y: { ticks: { color: '#9aa4bf' }, grid: { color: '#2a3350' } },
+        },
+      },
+    });
+  }
 }
 
 function renderAll() {
@@ -1178,6 +1273,7 @@ document.getElementById('fileImport').addEventListener('change', (e) => {
   fetchFixedDollarRate('oficial', (r) => { oficialDollarRate = r; }, 'oficialDollarValueDisplay');
   fetchFixedDollarRate('bolsa', (r) => { mepDollarRate = r; }, 'mepDollarValueDisplay');
   fetchEuroBlueRate();
+  fetchInflacion();
   fetchCryptoPrices();
   fetchStockPrices();
   if (investments.some((i) => i.type === 'fondo')) ensureFciFundsLoaded();
